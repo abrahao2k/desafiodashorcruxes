@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17130f">
+  <title>Desafio das Horcruxes</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Georgia, "Times New Roman", serif;
+      background: #17130f;
+      color: #f3dfb0;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 32px 20px;
+      background: #17130f url("imagens/fundo.png") center center / cover fixed no-repeat;
+    }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      text-align: center;
+    }
+
+    .capa {
+      display: block;
+      filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.8));
+      /* Sem dimensões definidas: mantém o tamanho original do arquivo. */
+    }
+
+    nav {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    nav a {
+      color: #402b18;
+      font-size: clamp(1.6rem, 4vw, 2.25rem);
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-decoration: none;
+      transition: color 160ms ease, text-shadow 160ms ease, transform 160ms ease;
+    }
+
+    nav a:hover,
+    nav a:focus-visible {
+      color: #21160d;
+      text-shadow: 0 0 8px rgba(255, 235, 190, 0.9);
+      transform: scale(1.08);
+    }
+
+    nav a:focus-visible {
+      outline: 2px solid #e4b95d;
+      outline-offset: 6px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <img class="capa" src="imagens/box.png" alt="Caixa do jogo Desafio das Horcruxes">
+    <nav aria-label="Menu principal">
+      <a href="jogar.html">JOGAR</a>
+      <a href="regras.html">REGRAS</a>
+    </nav>
+  </main>
+</body>
+</html>

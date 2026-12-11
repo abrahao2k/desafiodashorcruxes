@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17130f">
+  <title>Jogar — Desafio das Horcruxes</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Georgia, "Times New Roman", serif;
+      background: #17130f;
+      color: #21160d;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 720px;
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #17130f url("imagens/fundo.png") center center / cover fixed no-repeat;
+    }
+
+    .mesa {
+      width: min(1440px, 100%);
+      min-height: min(760px, calc(100vh - 48px));
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 176px;
+      gap: 0;
+      padding: 22px;
+      border: 1px solid rgba(47, 34, 22, 0.55);
+      border-radius: 12px;
+      background: rgba(250, 246, 235, 0.94);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    }
+
+    .tabuleiro {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-rows: repeat(4, minmax(0, 1fr));
+      gap: clamp(8px, 1.3vw, 18px);
+      align-content: center;
+      padding: 4px 22px 4px 4px;
+    }
+
+    body.partida-finalizada .tabuleiro {
+      pointer-events: none;
+    }
+
+    .carta {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 70px;
+      padding: 0;
+      overflow: hidden;
+      border: 1px solid #30271e;
+      border-radius: 7px;
+      background: #e9dfc9;
+      box-shadow: 0 2px 5px rgba(30, 20, 10, 0.24);
+      cursor: pointer;
+      transition: transform 140ms ease, box-shadow 140ms ease;
+    }
+
+    .carta:not(:disabled):hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 10px rgba(30, 20, 10, 0.3);
+    }
+
+    .carta:focus-visible {
+      outline: 3px solid #a4742d;
+      outline-offset: 2px;
+    }
+
+    .carta:disabled {
+      cursor: default;
+    }
+
+    .carta.par-encontrado {
+      border-color: #198a35;
+      box-shadow: 0 0 0 3px rgba(25, 138, 53, 0.48), 0 0 18px rgba(25, 138, 53, 0.72);
+    }
+
+    .carta.voldemort-encontrado {
+      border-color: #c62828;
+      box-shadow: 0 0 0 3px rgba(198, 40, 40, 0.5), 0 0 18px rgba(198, 40, 40, 0.78);
+    }
+
+    .carta.dumbledore-encontrado {
+      border-color: #d39b12;
+      box-shadow: 0 0 0 3px rgba(233, 183, 36, 0.52), 0 0 18px rgba(233, 183, 36, 0.82);
+    }
+
+    .carta.hermione-encontrada {
+      border-color: #1769c2;
+      box-shadow: 0 0 0 3px rgba(23, 105, 194, 0.52), 0 0 18px rgba(23, 105, 194, 0.82);
+    }
+
+    .carta.removida {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .carta img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .placar {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      border-left: 3px solid #21160d;
+      padding: 34px 10px 8px 18px;
+      text-align: center;
+    }
+
+    .grupo-contagem {
+      margin-bottom: 42px;
+    }
+
+    .grupo-contagem h1 {
+      margin: 0 0 14px;
+      font-family: Arial, sans-serif;
+      font-size: clamp(0.8rem, 1.25vw, 1.05rem);
+      font-weight: 800;
+    }
+
+    .contador {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .acoes-placar {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      margin-top: auto;
+    }
+
+    .acao-placar {
+      display: inline-block;
+      color: #402b18;
+      font-size: clamp(1rem, 1.5vw, 1.3rem);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-decoration: none;
+      transition: color 160ms ease, text-shadow 160ms ease, transform 160ms ease;
+    }
+
+    .acao-placar:hover,
+    .acao-placar:focus-visible {
+      color: #21160d;
+      text-shadow: 0 0 8px rgba(255, 235, 190, 0.9);
+      transform: scale(1.08);
+    }
+
+    .acao-placar:focus-visible {
+      outline: 2px solid #a4742d;
+      outline-offset: 6px;
+    }
+
+    .tela-final[hidden] { display: none; }
+
+    .tela-final {
+      position: fixed;
+      z-index: 30;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(12, 10, 8, 0.68);
+    }
+
+    .mensagem-final {
+      width: min(680px, 100%);
+      padding: 32px 36px;
+      border: 4px solid;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+      font-family: Arial, sans-serif;
+      font-size: clamp(1.5rem, 4vw, 2.5rem);
+      font-weight: 900;
+      line-height: 1.25;
+      text-align: center;
+    }
+
+    .tela-final.vitoria .mensagem-final {
+      border-color: #198a35;
+      background: #e2f5e5;
+      color: #145d28;
+    }
+
+    .tela-final.derrota .mensagem-final {
+      border-color: #c62828;
+      background: #f9e1df;
+      color: #861b1b;
+    }
+
+    .fechar-final {
+      display: block;
+      margin: 24px auto 0;
+      padding: 10px 22px;
+      border: 2px solid currentColor;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.65);
+      color: inherit;
+      font: 700 1rem Arial, sans-serif;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+
+    .fechar-final:hover,
+    .fechar-final:focus-visible {
+      background: #fff;
+      outline: 3px solid currentColor;
+      outline-offset: 3px;
+    }
+
+    .aviso-troca[hidden] { display: none; }
+
+    .aviso-troca {
+      position: fixed;
+      z-index: 20;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      pointer-events: none;
+    }
+
+    .caixa-troca {
+      width: min(680px, 100%);
+      padding: 28px 34px;
+      border: 4px solid #d39b12;
+      border-radius: 16px;
+      background: #fff2bd;
+      color: #614800;
+      box-shadow: 0 16px 44px rgba(0, 0, 0, 0.42);
+      font: 900 clamp(1.25rem, 3.5vw, 2.1rem)/1.3 Arial, sans-serif;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .fechar-troca {
+      display: block;
+      margin: 22px auto 0;
+      padding: 9px 20px;
+      border: 2px solid #9a7108;
+      border-radius: 8px;
+      background: #fffaf0;
+      color: #614800;
+      font: 700 1rem Arial, sans-serif;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .fechar-troca:hover,
+    .fechar-troca:focus-visible {
+      background: #fff;
+      outline: 3px solid #d39b12;
+      outline-offset: 3px;
+    }
+
+    .aviso-hermione[hidden] { display: none; }
+
+    .aviso-hermione {
+      position: fixed;
+      z-index: 22;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      pointer-events: none;
+    }
+
+    .caixa-hermione {
+      width: min(680px, 100%);
+      padding: 28px 34px;
+      border: 4px solid #1769c2;
+      border-radius: 16px;
+      background: #e4f1ff;
+      color: #103d70;
+      box-shadow: 0 16px 44px rgba(0, 0, 0, 0.42);
+      font: 900 clamp(1.25rem, 3.5vw, 2.1rem)/1.3 Arial, sans-serif;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .fechar-hermione {
+      display: block;
+      margin: 22px auto 0;
+      padding: 9px 20px;
+      border: 2px solid #1769c2;
+      border-radius: 8px;
+      background: #f7fbff;
+      color: #103d70;
+      font: 700 1rem Arial, sans-serif;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    .fechar-hermione:hover,
+    .fechar-hermione:focus-visible {
+      background: #fff;
+      outline: 3px solid #1769c2;
+      outline-offset: 3px;
+    }
+
+    @media (max-height: 620px) {
+      .mesa { min-height: calc(100vh - 32px); padding: 14px; }
+      .tabuleiro { gap: 8px; }
+      .placar { padding-top: 20px; }
+      .grupo-contagem { margin-bottom: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="mesa" aria-label="Tabuleiro do jogo">
+    <section class="tabuleiro" id="tabuleiro" aria-label="Cartas do jogo"></section>
+
+    <aside class="placar" aria-label="Placar">
+      <section class="grupo-contagem">
+        <h1>HORCRUXES</h1>
+        <p class="contador" id="contador-horcruxes" aria-live="polite">0</p>
+      </section>
+      <section class="grupo-contagem">
+        <h1>VOLDEMORT</h1>
+        <p class="contador" id="contador-voldemort" aria-live="polite">0</p>
+      </section>
+      <nav class="acoes-placar" aria-label="Ações do jogo">
+        <a class="acao-placar" href="jogar.html">RECOMEÇAR</a>
+        <a class="acao-placar" href="index.html">VOLTAR</a>
+      </nav>
+    </aside>
+  </main>
+  <div class="tela-final" id="tela-final" role="alertdialog" aria-modal="true" aria-live="assertive" hidden>
+    <div class="mensagem-final" id="mensagem-final">
+      <button class="fechar-final" id="fechar-final" type="button">FECHAR</button>
+    </div>
+  </div>
+  <div class="aviso-troca" id="aviso-troca" role="status" aria-live="assertive" hidden>
+    <div class="caixa-troca">
+      DUMBLEDORE TROCOU DE LUGAR COM VOLDEMORT. LEMBRE-SE DESSA POSIÇÃO.
+      <button class="fechar-troca" id="fechar-troca" type="button">FECHAR</button>
+    </div>
+  </div>
+  <div class="aviso-hermione" id="aviso-hermione" role="status" aria-live="assertive" hidden>
+    <div class="caixa-hermione">
+      OBLIVIATE! UM FEITIÇO DE ESQUECIMENTO FOI LANÇADO. AS CARTAS MUDARAM DE LUGAR.
+      <button class="fechar-hermione" id="fechar-hermione" type="button">FECHAR</button>
+    </div>
+  </div>
+  <script>
+    const nomesDasCartas = [
+      "caldeirao_1", "caldeirao_2", "chapeu_1", "chapeu_2",
+      "dumbledore_1", "dumbledore_2", "elixir_1", "elixir_2", "hermione_1",
+      "horcrux_amarela_1", "horcrux_amarela_2",
+      "horcrux_azul_1", "horcrux_azul_2",
+      "horcrux_laranja_1", "horcrux_laranja_2",
+      "horcrux_rosa_1", "horcrux_rosa_2",
+      "horcrux_roxa_1", "horcrux_roxa_2",
+      "horcrux_verde_1", "horcrux_verde_2",
+      "horcrux_vermelha_1", "horcrux_vermelha_2",
+      "pocao_1", "pocao_2", "pomo_1", "pomo_2",
+      "vassoura_1", "vassoura_2",
+      "voldemort_1", "voldemort_2", "voldemort_3"
+    ];
+
+    const nomesEspeciais = new Set(["dumbledore", "hermione", "voldemort"]);
+    const versoDaCarta = "imagens/verso.png";
+    const tabuleiro = document.querySelector("#tabuleiro");
+    const contadorHorcruxes = document.querySelector("#contador-horcruxes");
+    const contadorVoldemort = document.querySelector("#contador-voldemort");
+    const telaFinal = document.querySelector("#tela-final");
+    const mensagemFinal = document.querySelector("#mensagem-final");
+    const fecharFinal = document.querySelector("#fechar-final");
+    const avisoTroca = document.querySelector("#aviso-troca");
+    const fecharTroca = document.querySelector("#fechar-troca");
+    const avisoHermione = document.querySelector("#aviso-hermione");
+    const fecharHermione = document.querySelector("#fechar-hermione");
+    let primeiraCarta = null;
+    let bloqueado = false;
+    let partidaEncerrada = false;
+    let pontosHorcruxes = 0;
+    let pontosVoldemort = 0;
+
+    function embaralhar(cartas) {
+      for (let i = cartas.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cartas[i], cartas[j]] = [cartas[j], cartas[i]];
+      }
+      return cartas;
+    }
+
+    function revelar(carta, nome) {
+      carta.querySelector("img").src = `imagens/cartas/${nome}.png`;
+      carta.querySelector("img").alt = nome.replaceAll("_", " ");
+      carta.setAttribute("aria-label", nome.replaceAll("_", " "));
+      carta.dataset.revelada = "true";
+    }
+
+    function esconder(carta) {
+      carta.querySelector("img").src = versoDaCarta;
+      carta.querySelector("img").alt = "Carta virada para baixo";
+      carta.setAttribute("aria-label", "Carta virada para baixo");
+      carta.dataset.revelada = "false";
+    }
+
+    function removerCartaDepoisDoEfeito(carta) {
+      window.setTimeout(() => {
+        carta.dataset.removida = "true";
+        carta.classList.remove("par-encontrado", "voldemort-encontrado");
+        carta.classList.add("removida");
+        carta.setAttribute("aria-label", "Carta removida do jogo");
+      }, 2000);
+    }
+
+    function encerrarPartida(resultado) {
+      if (partidaEncerrada) return;
+      partidaEncerrada = true;
+      bloqueado = true;
+      document.body.classList.add("partida-finalizada");
+      for (const carta of tabuleiro.querySelectorAll(".carta")) carta.disabled = true;
+
+      const venceu = resultado === "vitoria";
+      telaFinal.classList.add(venceu ? "vitoria" : "derrota");
+      mensagemFinal.textContent = venceu
+        ? "VITÓRIA! VOCÊ DESTRUIU AS 7 HORCRUXES."
+        : "DERROTA! VOLDEMORT RETORNOU!";
+      mensagemFinal.append(fecharFinal);
+      window.setTimeout(() => {
+        telaFinal.hidden = false;
+        fecharFinal.focus();
+      }, 2000);
+    }
+
+    fecharFinal.addEventListener("click", () => {
+      telaFinal.hidden = true;
+      document.querySelector(".acoes-placar a")?.focus();
+    });
+
+    fecharTroca.addEventListener("click", () => {
+      avisoTroca.hidden = true;
+    });
+
+    fecharHermione.addEventListener("click", () => {
+      avisoHermione.hidden = true;
+    });
+
+    function trocarDumbledorePorVoldemort(dumbledore, voldemort) {
+      dumbledore.dataset.nome = voldemort.dataset.nome;
+      dumbledore.dataset.tipo = "voldemort";
+      dumbledore.dataset.revelada = "false";
+      dumbledore.dataset.contabilizado = "false";
+      delete dumbledore.dataset.removida;
+      dumbledore.disabled = false;
+      dumbledore.classList.remove("dumbledore-encontrado", "especial");
+      dumbledore.querySelector("img").src = versoDaCarta;
+      dumbledore.querySelector("img").alt = "Carta virada para baixo";
+      dumbledore.setAttribute("aria-label", "Carta virada para baixo");
+
+      voldemort.dataset.removida = "true";
+      voldemort.dataset.contabilizado = "false";
+      voldemort.disabled = true;
+      voldemort.classList.add("removida");
+      voldemort.setAttribute("aria-label", "Voldemort trocou de lugar com Dumbledore");
+    }
+
+    function aplicarEfeitoHermione(hermione) {
+      hermione.classList.add("hermione-encontrada");
+      hermione.disabled = true;
+
+      const anterior = primeiraCarta;
+      primeiraCarta = null;
+      bloqueado = true;
+
+      window.setTimeout(() => {
+        hermione.dataset.removida = "true";
+        hermione.classList.remove("hermione-encontrada", "especial");
+        hermione.classList.add("removida");
+        hermione.setAttribute("aria-label", "Hermione removida do jogo");
+
+        const cartas = [...tabuleiro.querySelectorAll(".carta")];
+        const cartasAtivas = cartas.filter(carta => carta !== hermione && carta.dataset.removida !== "true");
+        const cartasRemovidas = cartas.filter(carta => carta.dataset.removida === "true");
+
+        for (const carta of cartasAtivas) {
+          esconder(carta);
+          carta.disabled = false;
+          carta.classList.remove("especial", "dumbledore-encontrado", "voldemort-encontrado", "par-encontrado", "hermione-encontrada");
+        }
+
+        tabuleiro.append(...embaralhar(cartasAtivas), ...cartasRemovidas);
+        if (anterior && anterior !== hermione && anterior.dataset.removida !== "true") esconder(anterior);
+        avisoTroca.hidden = true;
+        avisoHermione.hidden = false;
+        if (!partidaEncerrada) bloqueado = false;
+      }, 2000);
+    }
+
+    function aoClicarNaCarta(event) {
+      const carta = event.currentTarget;
+      if (partidaEncerrada || bloqueado || carta.dataset.revelada === "true" || carta.dataset.removida === "true") return;
+
+      const nome = carta.dataset.nome;
+      const tipo = nome.replace(/_\d+$/, "");
+      const especial = nomesEspeciais.has(tipo);
+      revelar(carta, nome);
+
+      if (especial) {
+        carta.disabled = true;
+        if (tipo === "hermione") {
+          aplicarEfeitoHermione(carta);
+          return;
+        } else if (tipo === "dumbledore") {
+          carta.classList.add("dumbledore-encontrado");
+
+          // Dumbledore também pode reverter um Voldemort já contabilizado.
+          if (pontosVoldemort > 0) {
+            const voldemortContabilizado = tabuleiro.querySelector(
+              '.carta[data-tipo="voldemort"][data-contabilizado="true"]'
+            );
+
+            if (voldemortContabilizado) {
+              pontosVoldemort--;
+              contadorVoldemort.textContent = pontosVoldemort;
+              voldemortContabilizado.dataset.contabilizado = "false";
+
+              const anterior = primeiraCarta;
+              primeiraCarta = null;
+              bloqueado = true;
+              window.setTimeout(() => {
+                trocarDumbledorePorVoldemort(carta, voldemortContabilizado);
+                if (anterior) esconder(anterior);
+                avisoTroca.hidden = false;
+                if (!partidaEncerrada) bloqueado = false;
+              }, 2000);
+              return;
+            }
+          }
+        } else if (tipo === "voldemort") {
+          const dumbledoreRevelado = tabuleiro.querySelector(
+            '.carta[data-tipo="dumbledore"][data-revelada="true"]'
+          );
+
+          if (dumbledoreRevelado) {
+            carta.classList.add("voldemort-encontrado");
+            carta.dataset.contabilizado = "false";
+            const anterior = primeiraCarta;
+            primeiraCarta = null;
+            bloqueado = true;
+            window.setTimeout(() => {
+              trocarDumbledorePorVoldemort(dumbledoreRevelado, carta);
+              if (anterior) esconder(anterior);
+              avisoTroca.hidden = false;
+              if (!partidaEncerrada) bloqueado = false;
+            }, 2000);
+            return;
+          }
+
+          carta.classList.add("voldemort-encontrado");
+          carta.dataset.contabilizado = "true";
+          pontosVoldemort++;
+          contadorVoldemort.textContent = pontosVoldemort;
+          removerCartaDepoisDoEfeito(carta);
+          if (pontosVoldemort === 3) encerrarPartida("derrota");
+        } else {
+          carta.classList.add("especial");
+        }
+        if (primeiraCarta) {
+          const anterior = primeiraCarta;
+          primeiraCarta = null;
+          bloqueado = true;
+          window.setTimeout(() => {
+            esconder(anterior);
+            if (!partidaEncerrada) bloqueado = false;
+          }, 2000);
+        }
+        return;
+      }
+
+      if (!primeiraCarta) {
+        primeiraCarta = carta;
+        return;
+      }
+
+      const primeiraChave = primeiraCarta.dataset.nome.replace(/_\d+$/, "");
+      const segundaChave = tipo;
+      const parEncontrado = primeiraChave === segundaChave;
+
+      if (parEncontrado) {
+        const ehParDeHorcrux = primeiraChave.startsWith("horcrux_");
+        const primeiraCartaDoPar = primeiraCarta;
+        const segundaCartaDoPar = carta;
+        for (const par of [primeiraCartaDoPar, segundaCartaDoPar]) {
+          par.disabled = true;
+          par.classList.add("par-encontrado");
+          par.setAttribute("aria-label", "Par encontrado; será removido em instantes");
+        }
+        if (ehParDeHorcrux) {
+          pontosHorcruxes++;
+          contadorHorcruxes.textContent = pontosHorcruxes;
+          if (pontosHorcruxes === 7) encerrarPartida("vitoria");
+        }
+        primeiraCarta = null;
+        removerCartaDepoisDoEfeito(primeiraCartaDoPar);
+        removerCartaDepoisDoEfeito(segundaCartaDoPar);
+        return;
+      }
+
+      const anterior = primeiraCarta;
+      primeiraCarta = null;
+      bloqueado = true;
+      window.setTimeout(() => {
+        esconder(anterior);
+        esconder(carta);
+        bloqueado = false;
+      }, 2000);
+    }
+
+    const cartasEmbaralhadas = embaralhar([...nomesDasCartas]);
+    for (const nome of cartasEmbaralhadas) {
+      const carta = document.createElement("button");
+      carta.type = "button";
+      carta.className = "carta";
+      carta.dataset.nome = nome;
+      carta.dataset.tipo = nome.replace(/_\d+$/, "");
+      carta.dataset.revelada = "false";
+      carta.dataset.contabilizado = "false";
+      carta.setAttribute("aria-label", "Carta virada para baixo");
+
+      const imagem = document.createElement("img");
+      imagem.src = versoDaCarta;
+      imagem.alt = "Carta virada para baixo";
+      carta.append(imagem);
+      carta.addEventListener("click", aoClicarNaCarta);
+      tabuleiro.append(carta);
+    }
+  </script>
+</body>
+</html>
